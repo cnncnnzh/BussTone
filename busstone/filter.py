@@ -1,4 +1,6 @@
-import pandas
+from functools import lru_cache
+
+import torch
 from transformers import AutoTokenizer, AutoModel
 from sentence_transformers import SentenceTransformer
 import numpy as np
@@ -17,15 +19,26 @@ def cosine_similarity(x, y):
     cosine = np.dot(x, y)/(norm(x)*norm(y))
     return cosine
 
-def get_score_contriever(sentences):
-    model = AutoModel.from_pretrained('facebook/contriever')
+# Models are loaded once per process and reused for every filing.
+@lru_cache(maxsize=None)
+def load_contriever():
     tokenizer = AutoTokenizer.from_pretrained('facebook/contriever')
+    model = AutoModel.from_pretrained('facebook/contriever')
+    return tokenizer, model
+
+@lru_cache(maxsize=None)
+def load_sentence_transformer(name):
+    return SentenceTransformer(name)
+
+def get_score_contriever(sentences):
+    tokenizer, model = load_contriever()
 
     inputs_sentences = tokenizer(sentences, padding=True, truncation=True, return_tensors='pt')
     inputs_keywords = tokenizer(KEYWORDS, padding=True, truncation=True, return_tensors='pt')
     # Compute token embeddings
-    outputs_sentences = model(**inputs_sentences)
-    outputs_keywords = model(**inputs_keywords)
+    with torch.no_grad():
+        outputs_sentences = model(**inputs_sentences)
+        outputs_keywords = model(**inputs_keywords)
 
     # Mean pooling
     def mean_pooling(token_embeddings, mask):
@@ -42,7 +55,7 @@ def get_score_contriever(sentences):
     return results
 
 def get_score_sentence_transformers(sentences, transformer):
-    model = SentenceTransformer(transformer)
+    model = load_sentence_transformer(transformer)
     sentence_embeddings = model.encode(sentences)
     keyword_embeddings = model.encode(KEYWORDS)
     results = np.zeros([len(sentences), len(KEYWORDS)])
@@ -62,12 +75,10 @@ def find_sentences(sentences):
         avg_score = (res1 + res2 + res3 + res4) / 4
         max_scores = avg_score.max(axis=1)    
     
-        final_sentences = []
         top_ten_score_indices = max_scores.argsort()[::-1][:sentence_count]
-        for index in top_ten_score_indices:
-            if max_scores[index] > bottom_score:
-                final_sentences.append(sentences[index])
-        return final_sentences
+        kept = sorted(index for index in top_ten_score_indices if max_scores[index] > bottom_score)
+        # keep the selected sentences in the order they appear in the filing
+        return [sentences[index] for index in kept]
     else:
         return sentences
     

@@ -6,12 +6,10 @@ Created on Tue Nov  7 17:23:48 2023
 """
 
 import fitz
-import copy
 import re
+import sys
 from pyhtml2pdf import converter
 #import pdfkit
-import os
-from transformers import AutoTokenizer, AutoModel
 
 from busstone.filter import find_sentences
 
@@ -121,7 +119,7 @@ def remove_duplicate(text):
     for i in range(len(new_text)):
         if any([new_text[i] in new_text[j] for j in range(len(new_text)) if i != j]):
             continue
-        new_new_text.append(text[i])
+        new_new_text.append(new_text[i])
     return new_new_text
 
 def replace(text):
@@ -164,15 +162,18 @@ def get_text(page, blocks, text):
 
     
 def semantic_filter(texts):
-    all_sentences = " ".join(texts).split('.') 
+    all_sentences = [s.strip() for s in " ".join(texts).split('.')]
+    all_sentences = [s for s in all_sentences if s]  # drop empty pieces
     filtered_sentences = find_sentences(all_sentences)
     return filtered_sentences 
 
 def extract(pdf_path):
     '''
     Main function for extracting CCPA-related information fron the whole text
-    This is method one, hard coded. Extract paragraphs that contains CCPA. 
+    This is method one, hard coded. Extract paragraphs that contains CCPA.
 
+    Returns the list of paragraphs. Pass them to semantic_filter() to get
+    the most relevant sentences instead.
     '''
 
     text = []
@@ -208,40 +209,10 @@ def extract(pdf_path):
             attach_next_page(prevprevpage, prevpage, thispage, nextpage, nextnextpage)
             get_text(doc[i], thispage, text)     
             # print(text)
-    text = replace(remove_duplicate(text))    
-    return text, semantic_filter(text)
+    text = replace(remove_duplicate(text))
+    return text
 
 if __name__ == "__main__":
-    dirc = r'D:\Dropbox\Shan\10K_new\sec-edgar-filings\0000028412\10-K\0000028412-20-000034_2019-12-31\primary-document.html'   
-    to_dirc = r'D:\Dropbox\Shan\10K_new\sec-edgar-filings\0000028412\10-K\0000028412-20-000034_2019-12-31\script.pdf' 
-    #html_to_pdf(dirc, to_dirc)
-    text = extract(os.path.join(to_dirc))
-
-
-# API_ENDPOINT = "https://api.sec-api.io/filing-reader"
-# API_KEY = "***REMOVED***"
-
-# # filing_url = "https://www.sec.gov/Archives/edgar/data/1294133/000156459020006402/ingn-10k_20191231.htm"
-# # filing_url = "https://www.sec.gov/ix?doc=/Archives/edgar/data/1304421/000155837021001947/cnsl-20201231x10k.htm"
-# # filing_url = "https://www.sec.gov/Archives/edgar/data/5513/000000551322000030/unm-20211231.htm"
-# # filing_url = "https://www.sec.gov/Archives/edgar/data/26058/000156459022007183/cts-10k_20211231.htm"
-# # filing_url = 'https://www.sec.gov/Archives/edgar/data/21344/000002134422000009/ko-20211231.htm'
-# filing_url = 'https://www.sec.gov/Archives/edgar/data/28412/000002841220000034/a201910k.htm'
-# # filing_url = 'https://www.sec.gov/Archives/edgar/data/93314/000147793222001740/vnrx_10k.htm'
-# # filing_url = 'https://www.sec.gov/Archives/edgar/data/84129/000155837021004887/rad-20210227x10k.htm'
-# pdf_path = r'D:\Dropbox\Shan\PDFs\filing6.pdf'
-# txt_path = r'D:\Dropbox\Shan\PDFs\test6.txt'
-
-# api_url = API_ENDPOINT + "?token=" + API_KEY + "&url=" + filing_url + "&type=pdf"
-# response = requests.get(api_url)
-
-# with open(pdf_path, 'wb') as f:
-#     f.write(response.content)
-
-    
-    
-    
-    
-    
-    
-    
+    # usage: python -m busstone.extract_pdf path/to/script.pdf
+    for paragraph in extract(sys.argv[1]):
+        print(paragraph, end='\n\n')

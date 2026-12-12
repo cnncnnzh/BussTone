@@ -12,7 +12,9 @@ from bs4 import BeautifulSoup
 # from transformers import AutoTokenizer, AutoModelForSequenceClassification
 import numpy as np
 import torch
-from gibberish_detector import detector
+
+# big.model sits in the repository root, one level above this package
+GIBBERISH_MODEL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'big.model')
 
 
 def html_to_txt(dirc, to_dirc):
@@ -53,7 +55,9 @@ def get_paragraph(dirc, split_sentence):
     all_paragraphs = []
     all_paragraph_ranges = []
     need_check = False
-    gibberish_detector = detector.create_from_model(r'D:\Dropbox\Shan\BussTone\big.model')
+    # imported here so the rest of this module works without gibberish_detector installed
+    from gibberish_detector import detector
+    gibberish_detector = detector.create_from_model(GIBBERISH_MODEL)
     for i in indices: 
 
         start = i-boundary
